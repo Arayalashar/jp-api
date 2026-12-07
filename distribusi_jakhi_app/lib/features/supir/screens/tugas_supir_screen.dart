@@ -34,7 +34,9 @@ class _TugasSupirScreenState extends State<TugasSupirScreen> {
   }
 
   void _showUpdateDialog(Map<String, dynamic> tugas) {
-    String selectedStatus = "Dalam Perjalanan";
+    String selectedStatus = tugas['status_pengiriman'] == 'Dalam Perjalanan'
+        ? "Sampai Tujuan"
+        : "Dalam Perjalanan";
     TextEditingController ketController = TextEditingController();
 
     showDialog(
@@ -89,9 +91,9 @@ class _TugasSupirScreenState extends State<TugasSupirScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(tugas['nomor_dokumen'], style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: LightTheme.textPrimary)),
+                            Text(tugas['nomor_dokumen'] ?? '-', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: LightTheme.textPrimary)),
                             const SizedBox(height: 4),
-                            Text("Tujuan: ${tugas['tujuan_pengiriman']}", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: LightTheme.textTertiary)),
+                            Text("Tujuan: ${tugas['tujuan_pengiriman'] ?? '-'}", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: LightTheme.textTertiary)),
                           ],
                         ),
                       ),
@@ -100,7 +102,7 @@ class _TugasSupirScreenState extends State<TugasSupirScreen> {
                       const Text("Status Terbaru", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: LightTheme.textPrimary)),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: selectedStatus,
+                        initialValue: selectedStatus,
                         dropdownColor: LightTheme.surface,
                         icon: const Icon(Icons.keyboard_arrow_down_rounded, color: LightTheme.textSecondary),
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: LightTheme.textPrimary),
@@ -147,7 +149,7 @@ class _TugasSupirScreenState extends State<TugasSupirScreen> {
                             final result = await provider.updateStatus(
                               idDokumen: tugas['id_dokumen'].toString(),
                               status: selectedStatus,
-                              keterangan: ketController.text,
+                              keterangan: ketController.text.trim(),
                               idSupir: widget.idSupir,
                             );
                             if (mounted) {
@@ -190,7 +192,7 @@ class _TugasSupirScreenState extends State<TugasSupirScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() => ketController.dispose());
   }
 
   @override
@@ -248,7 +250,7 @@ class _TugasSupirScreenState extends State<TugasSupirScreen> {
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(horizontal: 24),
                           itemCount: _filters.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
                           itemBuilder: (context, index) {
                             final f = _filters[index];
                             final isSelected = _selectedFilter == f;
@@ -331,7 +333,7 @@ class _TugasSupirScreenState extends State<TugasSupirScreen> {
             children: [
               Expanded(
                 child: Text(
-                  tugas['nomor_dokumen'],
+                  tugas['nomor_dokumen'] ?? '-',
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: LightTheme.textPrimary),
                 ),
               ),
@@ -342,9 +344,9 @@ class _TugasSupirScreenState extends State<TugasSupirScreen> {
             padding: EdgeInsets.symmetric(vertical: 14),
             child: Divider(height: 1, color: LightTheme.border),
           ),
-          _buildInfoRow(Icons.description_outlined, "Tipe:", tugas['jenis_dokumen']),
+          _buildInfoRow(Icons.description_outlined, "Tipe:", tugas['jenis_dokumen'] ?? '-'),
           const SizedBox(height: 8),
-          _buildInfoRow(Icons.location_on_outlined, "Tujuan:", tugas['tujuan_pengiriman'], isHighlight: true),
+          _buildInfoRow(Icons.location_on_outlined, "Tujuan:", tugas['tujuan_pengiriman'] ?? '-', isHighlight: true),
 
           // Timeline
           const SizedBox(height: 16),

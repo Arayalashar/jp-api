@@ -56,9 +56,13 @@ class AdminProvider extends ChangeNotifier {
         jumlah: jumlah,
         idAdmin: idAdmin,
       );
-      
-      _isLoading = false;
-      notifyListeners();
+
+      if (result['status'] == 'success') {
+        await fetchLaporan('Semua');
+      } else {
+        _isLoading = false;
+        notifyListeners();
+      }
       return result;
     } catch (e) {
       _isLoading = false;

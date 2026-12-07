@@ -48,7 +48,8 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
       case 0:
         return _nomorController.text.trim().isNotEmpty && _tujuanController.text.trim().isNotEmpty;
       case 1:
-        return _selectedSupir != null && _selectedBarang != null && _jumlahController.text.trim().isNotEmpty;
+        final qty = int.tryParse(_jumlahController.text.trim()) ?? 0;
+        return _selectedSupir != null && _selectedBarang != null && qty > 0;
       default:
         return true;
     }
@@ -261,6 +262,12 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
   Widget _buildStep2(AdminProvider provider) {
     final supirList = provider.masterData?.supirList ?? [];
     final barangList = provider.masterData?.barangList ?? [];
+    final validSupirValue = supirList.any((s) => s['id_user'].toString() == _selectedSupir)
+        ? _selectedSupir
+        : null;
+    final validBarangValue = barangList.any((b) => b['id_barang'].toString() == _selectedBarang)
+        ? _selectedBarang
+        : null;
 
     return Column(
       key: const ValueKey('step2'),
@@ -272,7 +279,7 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
           children: [
             _buildLabel('Pilih Supir Pengantar'),
             _buildDropdown<String>(
-              value: _selectedSupir,
+              value: validSupirValue,
               hint: 'Pilih supir yang bertugas',
               items: supirList
                   .map<DropdownMenuItem<String>>((s) => DropdownMenuItem(
@@ -285,7 +292,7 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
             const SizedBox(height: 16),
             _buildLabel('Pilih Barang'),
             _buildDropdown<String>(
-              value: _selectedBarang == 'NEW_ITEM' ? null : _selectedBarang,
+              value: validBarangValue,
               hint: 'Pilih barang yang akan dikirim',
               items: [
                 ...barangList.map<DropdownMenuItem<String>>((b) => DropdownMenuItem(
@@ -423,7 +430,7 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
                         if (_validateStep(_currentStep)) {
                           setState(() => _currentStep++);
                         } else {
-                          CustomSnackbar.show(context, 'Harap lengkapi seluruh data terlebih dahulu!', isError: true);
+                          CustomSnackbar.show(context, 'Harap lengkapi seluruh data dan pastikan jumlah > 0!', isError: true);
                         }
                       } else {
                         _simpanDokumen();
@@ -487,8 +494,8 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setStateDialog) => Dialog(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setStateDialog) => Dialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           backgroundColor: LightTheme.surface,
           child: Padding(
@@ -509,7 +516,7 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: isSaving ? null : () => Navigator.pop(context),
+                        onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
@@ -531,10 +538,11 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
                                 }
                                 setStateDialog(() => isSaving = true);
                                 final result = await provider.tambahBarang(namaCtrl.text.trim(), kategoriCtrl.text.trim());
-                                setStateDialog(() => isSaving = false);
                                 
+                                if (dialogContext.mounted) {
+                                  Navigator.pop(dialogContext);
+                                }
                                 if (mounted) {
-                                  Navigator.pop(context);
                                   if (result['status'] == 'success') {
                                     CustomSnackbar.show(context, 'Barang berhasil ditambahkan!');
                                     setState(() {
@@ -563,7 +571,10 @@ class _BuatDokumenScreenState extends State<BuatDokumenScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      namaCtrl.dispose();
+      kategoriCtrl.dispose();
+    });
   }
 
   // ============================================================

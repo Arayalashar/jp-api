@@ -36,9 +36,9 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) {
+      builder: (dialogContext) {
         return StatefulBuilder(
-          builder: (context, setStateDialog) {
+          builder: (dialogContext, setStateDialog) {
             return Dialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               backgroundColor: LightTheme.surface,
@@ -86,7 +86,7 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
                           children: [
                             Text(item.namaBarang, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: LightTheme.textPrimary)),
                             const SizedBox(height: 4),
-                            Text("Tercatat di Resi: ${item.jumlahDiharapkan} Unit", style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF3B82F6))),
+                            Text("Tercatat di Resi: ${item.jumlahDiharapkan} Unit", style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF3B82F6))),
                           ],
                         ),
                       ),
@@ -99,7 +99,11 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
                             label: "Jumlah Bagus",
                             value: bagus,
                             color: LightTheme.success,
-                            onIncrement: () => setStateDialog(() => bagus++),
+                            onIncrement: () {
+                              if (bagus + rusak < item.jumlahDiharapkan) {
+                                setStateDialog(() => bagus++);
+                              }
+                            },
                             onDecrement: () { if (bagus > 0) setStateDialog(() => bagus--); },
                           )),
                           const SizedBox(width: 12),
@@ -107,7 +111,16 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
                             label: "Jumlah Rusak",
                             value: rusak,
                             color: const Color(0xFFEF4444),
-                            onIncrement: () => setStateDialog(() => rusak++),
+                            onIncrement: () {
+                              setStateDialog(() {
+                                if (bagus + rusak < item.jumlahDiharapkan) {
+                                  rusak++;
+                                } else if (bagus > 0) {
+                                  bagus--;
+                                  rusak++;
+                                }
+                              });
+                            },
                             onDecrement: () { if (rusak > 0) setStateDialog(() => rusak--); },
                           )),
                         ],
@@ -117,7 +130,7 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
                       const Text("Status", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: LightTheme.textSecondary)),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: status,
+                        initialValue: status,
                         dropdownColor: LightTheme.surface,
                         icon: const Icon(Icons.keyboard_arrow_down_rounded, color: LightTheme.textTertiary),
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: LightTheme.textPrimary),
@@ -150,7 +163,7 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
                         children: [
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: () => Navigator.pop(context),
+                              onPressed: () => Navigator.pop(dialogContext),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: LightTheme.textSecondary,
                                 side: const BorderSide(color: LightTheme.border),
@@ -165,7 +178,11 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
                             flex: 2,
                             child: ElevatedButton(
                               onPressed: () async {
-                                Navigator.pop(context);
+                                if (bagus + rusak > item.jumlahDiharapkan) {
+                                  CustomSnackbar.show(context, "Total bagus & rusak melebihi jumlah di resi (${item.jumlahDiharapkan})", isError: true);
+                                  return;
+                                }
+                                Navigator.pop(dialogContext);
                                 final provider = context.read<SpvProvider>();
                                 final result = await provider.simpanPemeriksaan(
                                   item: item,
@@ -173,7 +190,7 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
                                   jumlahBagus: bagus,
                                   jumlahRusak: rusak,
                                   status: status,
-                                  catatan: catatanCtrl.text,
+                                  catatan: catatanCtrl.text.trim(),
                                 );
                                 if (mounted) {
                                   if (result['status'] == 'success') {
@@ -204,7 +221,7 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() => catatanCtrl.dispose());
   }
 
   Widget _buildCounter({
@@ -344,9 +361,9 @@ class _PemeriksaanScreenState extends State<PemeriksaanScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.error_outline_rounded, size: 48, color: const Color(0xFFEF4444)),
+                            const Icon(Icons.error_outline_rounded, size: 48, color: Color(0xFFEF4444)),
                             const SizedBox(height: 16),
-                            Text(provider.errorMessage!, style: const TextStyle(color: const Color(0xFFEF4444))),
+                            Text(provider.errorMessage!, style: const TextStyle(color: Color(0xFFEF4444))),
                             const SizedBox(height: 16),
                             ElevatedButton(onPressed: () => provider.fetchAntrean(), child: const Text('Coba Lagi')),
                           ],

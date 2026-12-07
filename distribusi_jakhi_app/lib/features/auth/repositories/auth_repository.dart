@@ -30,7 +30,7 @@ class AuthRepository {
       ApiConfig.updateProfile,
       body: {
         'id_user': idUser,
-        if (namaLengkap != null) 'nama_lengkap': namaLengkap,
+        'nama_lengkap': ?namaLengkap,
         if (password != null && password.isNotEmpty) 'password': password,
       },
     );

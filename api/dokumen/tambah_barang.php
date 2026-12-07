@@ -12,16 +12,44 @@ require '../../config/database.php';
 $data = json_decode(file_get_contents("php://input"));
 
 if (isset($data->nama_barang) && isset($data->kategori)) {
-    $nama = $data->nama_barang;
-    $kategori = $data->kategori;
-    
-    // Auto generate kode barang
-    $prefix = "NVG-" . strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $kategori), 0, 3)) . "-";
-    
-    // Get latest count for this prefix
-    $q_count = mysqli_query($koneksi, "SELECT COUNT(*) as c FROM barang WHERE kode_barang LIKE '$prefix%'");
-    $count = mysqli_fetch_assoc($q_count)['c'] + 1;
-    $kode_barang = $prefix . str_pad($count, 3, "0", STR_PAD_LEFT);
+    $nama = trim($data->nama_barang);
+    $kategori = trim($data->kategori);
+
+    if ($nama === '' || $kategori === '') {
+        echo json_encode(["status" => "error", "message" => "Nama barang dan kategori tidak boleh kosong"]);
+        exit();
+    }
+
+    // Auto generate kode barang yang unik (hindari tabrakan jika ada gap nomor)
+    $alpha = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $kategori), 0, 3));
+    if ($alpha === '') {
+        $alpha = 'BRG';
+    }
+    $prefix = "NVG-" . $alpha . "-";
+    $like_pattern = $prefix . "%";
+
+    $stmt_max = $koneksi->prepare("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(kode_barang, '-', -1) AS UNSIGNED)), 0) AS max_num FROM barang WHERE kode_barang LIKE ?");
+    $stmt_max->bind_param("s", $like_pattern);
+    $stmt_max->execute();
+    $res_max = $stmt_max->get_result();
+    $row_max = $res_max ? $res_max->fetch_assoc() : null;
+    $next_num = ((int)($row_max['max_num'] ?? 0)) + 1;
+    $stmt_max->close();
+
+    // Pastikan kode belum terpakai
+    $kode_barang = $prefix . str_pad((string)$next_num, 3, "0", STR_PAD_LEFT);
+    $stmt_chk = $koneksi->prepare("SELECT id_barang FROM barang WHERE kode_barang = ? LIMIT 1");
+    while (true) {
+        $stmt_chk->bind_param("s", $kode_barang);
+        $stmt_chk->execute();
+        $res_chk = $stmt_chk->get_result();
+        if (!$res_chk || $res_chk->num_rows === 0) {
+            break;
+        }
+        $next_num++;
+        $kode_barang = $prefix . str_pad((string)$next_num, 3, "0", STR_PAD_LEFT);
+    }
+    $stmt_chk->close();
 
     // Insert new barang
     $stmt = $koneksi->prepare("INSERT INTO barang (kode_barang, nama_barang, jenis_kategori, stok_awal, stok_siap_kirim) VALUES (?, ?, ?, 0, 0)");

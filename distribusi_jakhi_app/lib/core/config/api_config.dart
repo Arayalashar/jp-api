@@ -2,14 +2,14 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:io' show Platform;
 
 class ApiConfig {
-  // Base URL diubah ke domain InfinityFree untuk Production
+  // Menggunakan server lokal XAMPP karena hosting InfinityFree sedang suspended
   static String get baseUrl {
     if (kIsWeb) {
-      return 'https://jakhi-pasaribawa.free.je';
+      return 'http://localhost/JP';
     } else if (Platform.isAndroid) {
-      return 'https://jakhi-pasaribawa.free.je';
+      return 'http://10.0.2.2/JP';
     } else {
-      return 'https://jakhi-pasaribawa.free.je';
+      return 'http://localhost/JP';
     }
   }
 

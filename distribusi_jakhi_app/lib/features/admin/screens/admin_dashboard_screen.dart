@@ -11,6 +11,7 @@ import 'riwayat_pemeriksaan_screen.dart';
 import 'buat_dokumen_screen.dart';
 import '../providers/notification_provider.dart';
 import '../../auth/screens/edit_profile_screen.dart';
+import '../../auth/screens/login_screen.dart';
 import 'notification_screen.dart';
 
 // ============================================================
@@ -201,7 +202,13 @@ class _DashboardPageState extends State<_DashboardPage> {
         child: RefreshIndicator(
           onRefresh: () async {
             final p = context.read<AdminProvider>();
-            await Future.wait([p.fetchLaporan('Semua'), p.fetchRiwayat()]);
+            final notif = context.read<NotificationProvider>();
+            final idUser = context.read<AuthProvider>().currentUser?.idUser ?? '';
+            await Future.wait([
+              p.fetchLaporan('Semua'),
+              p.fetchRiwayat(),
+              if (idUser.isNotEmpty) notif.fetchNotifications(idUser),
+            ]);
           },
           color: LightTheme.primary,
           backgroundColor: LightTheme.surface,
@@ -425,18 +432,30 @@ class _DashboardPageState extends State<_DashboardPage> {
         final summary = provider.laporanData?['summary'] as Map<String, dynamic>? ?? {};
         final total = int.tryParse(summary['total']?.toString() ?? '0') ?? 0;
 
-        // Weekly data (mock)
-        final weekData = [
-          {'day': 'Sen', 'val': 4},
-          {'day': 'Sel', 'val': 7},
-          {'day': 'Rab', 'val': 5},
-          {'day': 'Kam', 'val': 9},
-          {'day': 'Jum', 'val': 6},
-          {'day': 'Sab', 'val': 3},
-          {'day': 'Min', 'val': 2},
-        ];
-        final maxVal = weekData.map((e) => e['val'] as int).reduce((a, b) => a > b ? a : b);
-        final todayIdx = DateTime.now().weekday - 1;
+        // Weekly data computed from laporanData
+        final List<dynamic> docs = provider.laporanData?['data'] as List? ?? [];
+        final now = DateTime.now();
+        final startOfWeek = DateTime(now.year, now.month, now.day)
+            .subtract(Duration(days: now.weekday - 1));
+        final endOfWeek = startOfWeek.add(const Duration(days: 7));
+        final counts = List<int>.filled(7, 0);
+        for (final item in docs) {
+          final rawDate = item['tanggal_buat']?.toString() ?? '';
+          final parsed = DateTime.tryParse(rawDate.replaceFirst(' ', 'T'));
+          if (parsed != null &&
+              !parsed.isBefore(startOfWeek) &&
+              parsed.isBefore(endOfWeek)) {
+            counts[parsed.weekday - 1]++;
+          }
+        }
+        final days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+        final weekData = List.generate(
+          7,
+          (i) => {'day': days[i], 'val': counts[i]},
+        );
+        final rawMax = counts.reduce((a, b) => a > b ? a : b);
+        final maxVal = rawMax > 0 ? rawMax : 4;
+        final todayIdx = now.weekday - 1;
 
         return Container(
           decoration: LightTheme.cardDecoration(radius: 20),
@@ -705,7 +724,17 @@ class _CurrentShipmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = doc['status_pengiriman'] ?? 'Process';
+    final status = doc['status_pengiriman'] ?? 'Menunggu';
+    final rawTanggal = doc['tanggal_buat']?.toString() ?? '';
+    final displayTanggal = rawTanggal.isNotEmpty ? rawTanggal.split(' ').first : 'Hari Ini';
+    final isGagal = status == 'Gagal Kirim';
+    final int stepLevel = switch (status) {
+      'Menunggu' => 0,
+      'Siap Dikirim' => 1,
+      'Dalam Perjalanan' => 2,
+      'Sampai Tujuan' => 3,
+      _ => 0,
+    };
     
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -754,11 +783,37 @@ class _CurrentShipmentCard extends StatelessWidget {
           // Timeline indicator
           Row(
             children: [
-              const Icon(Icons.check_circle_rounded, color: LightTheme.primary, size: 18),
-              Expanded(child: Container(height: 2, color: LightTheme.primary.withValues(alpha: 0.3))),
-              const Icon(Icons.check_circle_rounded, color: LightTheme.primary, size: 18),
-              Expanded(child: Container(height: 2, color: LightTheme.border)),
-              const Icon(Icons.radio_button_unchecked_rounded, color: LightTheme.border, size: 18),
+              Icon(
+                stepLevel >= 1 ? Icons.check_circle_rounded : Icons.radio_button_checked_rounded,
+                color: LightTheme.primary,
+                size: 18,
+              ),
+              Expanded(
+                child: Container(
+                  height: 2,
+                  color: stepLevel >= 1 ? LightTheme.primary.withValues(alpha: 0.4) : LightTheme.border,
+                ),
+              ),
+              Icon(
+                stepLevel >= 2 ? Icons.check_circle_rounded : (stepLevel == 1 ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded),
+                color: stepLevel >= 1 ? LightTheme.primary : LightTheme.border,
+                size: 18,
+              ),
+              Expanded(
+                child: Container(
+                  height: 2,
+                  color: stepLevel >= 3 ? LightTheme.success.withValues(alpha: 0.5) : (isGagal ? const Color(0xFFEF4444).withValues(alpha: 0.4) : LightTheme.border),
+                ),
+              ),
+              Icon(
+                isGagal
+                    ? Icons.cancel_rounded
+                    : (stepLevel >= 3 ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
+                color: isGagal
+                    ? const Color(0xFFEF4444)
+                    : (stepLevel >= 3 ? LightTheme.success : LightTheme.border),
+                size: 18,
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -770,18 +825,24 @@ class _CurrentShipmentCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(doc['tanggal'] ?? 'Hari Ini', style: const TextStyle(fontSize: 10, color: LightTheme.textTertiary)),
+                  Text(displayTanggal, style: const TextStyle(fontSize: 10, color: LightTheme.textTertiary)),
                   const SizedBox(height: 2),
                   const Text('Gudang Utama', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: LightTheme.textPrimary)),
                 ],
               ),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('Estimasi', style: TextStyle(fontSize: 10, color: LightTheme.textTertiary)),
-                  SizedBox(height: 2),
-                  Text('Tujuan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: LightTheme.textPrimary)),
-                ],
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text('Tujuan', style: TextStyle(fontSize: 10, color: LightTheme.textTertiary)),
+                    const SizedBox(height: 2),
+                    Text(
+                      doc['tujuan_pengiriman'] ?? '-',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: LightTheme.textPrimary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -994,21 +1055,24 @@ class _ProfilPage extends StatelessWidget {
                     onPressed: () async {
                       final confirm = await showDialog<bool>(
                         context: context,
-                        builder: (_) => AlertDialog(
+                        builder: (dialogContext) => AlertDialog(
                           backgroundColor: LightTheme.surface,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                           title: const Text('Keluar', style: TextStyle(color: LightTheme.textPrimary, fontWeight: FontWeight.w700)),
                           content: const Text('Apakah Anda yakin ingin keluar?', style: TextStyle(color: LightTheme.textSecondary)),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal', style: TextStyle(color: LightTheme.textSecondary))),
-                            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Keluar', style: TextStyle(color: Color(0xFFEF4444)))),
+                            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal', style: TextStyle(color: LightTheme.textSecondary))),
+                            TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Keluar', style: TextStyle(color: Color(0xFFEF4444)))),
                           ],
                         ),
                       );
                       if (confirm == true && context.mounted) {
                         await auth.logout();
                         if (context.mounted) {
-                          Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(builder: (_) => const LoginScreen()),
+                            (route) => false,
+                          );
                         }
                       }
                     },

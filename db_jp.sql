@@ -149,6 +149,7 @@ DROP TABLE IF EXISTS `pemeriksaan`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `pemeriksaan` (
   `id_pemeriksaan` int(11) NOT NULL AUTO_INCREMENT,
+  `id_dokumen` int(11) DEFAULT NULL,
   `id_barang` int(11) NOT NULL,
   `id_supervisor` int(11) NOT NULL,
   `tanggal_pemeriksaan` datetime DEFAULT current_timestamp(),
@@ -158,6 +159,7 @@ CREATE TABLE `pemeriksaan` (
   `status_pemeriksaan` enum('Lengkap','Kurang','Rusak','Perlu Penanganan') NOT NULL,
   `catatan` text DEFAULT NULL,
   PRIMARY KEY (`id_pemeriksaan`),
+  KEY `id_dokumen` (`id_dokumen`),
   KEY `id_barang` (`id_barang`),
   KEY `id_supervisor` (`id_supervisor`),
   CONSTRAINT `pemeriksaan_ibfk_1` FOREIGN KEY (`id_barang`) REFERENCES `barang` (`id_barang`),
@@ -171,7 +173,7 @@ CREATE TABLE `pemeriksaan` (
 
 LOCK TABLES `pemeriksaan` WRITE;
 /*!40000 ALTER TABLE `pemeriksaan` DISABLE KEYS */;
-INSERT INTO `pemeriksaan` VALUES (1,1,2,'2026-02-19 16:48:36',6,4,-2,'Rusak',''),(2,2,2,'2026-02-22 13:36:17',4,4,0,'Lengkap',''),(3,2,2,'2026-02-22 13:36:21',4,4,0,'Lengkap',''),(4,1,2,'2026-02-22 13:36:38',6,6,4,'Rusak',''),(5,2,2,'2026-02-22 13:38:21',4,4,3,'Rusak',''),(6,2,2,'2026-02-22 13:47:11',4,4,2,'Rusak',''),(7,1,2,'2026-02-22 14:34:42',11,11,0,'Lengkap',''),(8,1,2,'2026-02-23 15:26:52',10,10,0,'Lengkap','');
+INSERT INTO `pemeriksaan` VALUES (1,NULL,1,2,'2026-02-19 16:48:36',6,4,2,'Rusak',''),(2,NULL,2,2,'2026-02-22 13:36:17',4,4,0,'Lengkap',''),(3,NULL,2,2,'2026-02-22 13:36:21',4,4,0,'Lengkap',''),(4,NULL,1,2,'2026-02-22 13:36:38',6,6,0,'Lengkap',''),(5,NULL,2,2,'2026-02-22 13:38:21',4,4,0,'Lengkap',''),(6,NULL,2,2,'2026-02-22 13:47:11',4,2,2,'Rusak',''),(7,NULL,1,2,'2026-02-22 14:34:42',11,11,0,'Lengkap',''),(8,NULL,1,2,'2026-02-23 15:26:52',10,10,0,'Lengkap','');
 /*!40000 ALTER TABLE `pemeriksaan` ENABLE KEYS */;
 UNLOCK TABLES;
 

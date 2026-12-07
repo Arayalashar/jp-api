@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../shared/theme/light_theme.dart';
+import '../providers/auth_provider.dart';
 import 'login_screen.dart';
 import 'edit_profile_screen.dart';
 
@@ -42,13 +43,11 @@ class ProfilScreen extends StatelessWidget {
     );
 
     if (confirm == true && context.mounted) {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.clear();
-      await prefs.setBool('onboarding_seen', true);
+      await context.read<AuthProvider>().logout();
       if (context.mounted) {
-        Navigator.pushReplacement(
-          context,
+        Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (context) => const LoginScreen()),
+          (route) => false,
         );
       }
     }
@@ -56,22 +55,13 @@ class ProfilScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currentNama = context.watch<AuthProvider>().currentUser?.namaLengkap ?? nama;
     String displayRole = role.toUpperCase();
     if (role.toLowerCase() == 'gudang' || role.toLowerCase() == 'karyawan_gudang') displayRole = 'STAF GUDANG';
     if (role.toLowerCase() == 'spv' || role.toLowerCase() == 'supervisor') displayRole = 'SUPERVISOR QC';
     if (role.toLowerCase() == 'supir') displayRole = 'SUPIR PENGIRIMAN';
 
-    final initials = nama.isNotEmpty ? nama.trim().split(' ').take(2).map((e) => e.isEmpty ? '' : e[0].toUpperCase()).join() : 'U';
-
-    // Mendapatkan statistik tugas selesai berdasarkan role
-    String tugasSelesai = "0";
-    if (role.toLowerCase() == 'karyawan_gudang' || role.toLowerCase() == 'gudang') {
-      tugasSelesai = stats['total_packing']?.toString() ?? "0";
-    } else if (role.toLowerCase() == 'supervisor' || role.toLowerCase() == 'spv') {
-      tugasSelesai = stats['total_periksa']?.toString() ?? "0";
-    } else if (role.toLowerCase() == 'supir') {
-      tugasSelesai = stats['selesai']?.toString() ?? "0";
-    }
+    final initials = currentNama.isNotEmpty ? currentNama.trim().split(' ').take(2).map((e) => e.isEmpty ? '' : e[0].toUpperCase()).join() : 'U';
 
     return Scaffold(
       backgroundColor: LightTheme.background,
@@ -115,7 +105,7 @@ class ProfilScreen extends StatelessWidget {
             ).animate().scale(begin: const Offset(0.7, 0.7), duration: 400.ms, curve: Curves.easeOutBack),
             const SizedBox(height: 16),
             Text(
-              nama.isNotEmpty ? nama : 'Pengguna',
+              currentNama.isNotEmpty ? currentNama : 'Pengguna',
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: LightTheme.textPrimary)
             ),
             const SizedBox(height: 6),
@@ -139,7 +129,7 @@ class ProfilScreen extends StatelessWidget {
               decoration: LightTheme.cardDecoration(radius: 24),
               child: Column(
                 children: [
-                  _ProfilRow(icon: Icons.person_rounded, label: 'Nama Lengkap', value: nama),
+                  _ProfilRow(icon: Icons.person_rounded, label: 'Nama Lengkap', value: currentNama),
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Divider(color: LightTheme.border, height: 1),

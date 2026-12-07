@@ -29,7 +29,7 @@ class _PackingScreenState extends State<PackingScreen> {
   void _konfirmasiPacking(String idDokumen, String namaBarang) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         backgroundColor: LightTheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
@@ -58,12 +58,12 @@ class _PackingScreenState extends State<PackingScreen> {
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text("Belum", style: TextStyle(color: LightTheme.textTertiary, fontWeight: FontWeight.w600)),
           ),
           ElevatedButton.icon(
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               final provider = context.read<GudangProvider>();
               final result = await provider.selesaikanPacking(idDokumen, widget.idGudang);
               if (mounted) {
@@ -118,9 +118,9 @@ class _PackingScreenState extends State<PackingScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.error_outline_rounded, size: 48, color: const Color(0xFFEF4444)),
+                            const Icon(Icons.error_outline_rounded, size: 48, color: Color(0xFFEF4444)),
                             const SizedBox(height: 16),
-                            Text(provider.errorMessage!, style: const TextStyle(color: const Color(0xFFEF4444))),
+                            Text(provider.errorMessage!, style: const TextStyle(color: Color(0xFFEF4444))),
                             const SizedBox(height: 16),
                             ElevatedButton(onPressed: () => provider.fetchTugas(), child: const Text('Coba Lagi')),
                           ],

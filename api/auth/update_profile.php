@@ -14,8 +14,9 @@ require '../../config/database.php';
 $data = json_decode(file_get_contents("php://input"));
 
 if(isset($data->id_user)) {
-    $id_user = $data->id_user;
-    $nama_lengkap = isset($data->nama_lengkap) ? $data->nama_lengkap : null;
+    $id_user = (int)$data->id_user;
+    $nama_lengkap = isset($data->nama_lengkap) ? trim($data->nama_lengkap) : null;
+    if ($nama_lengkap === '') $nama_lengkap = null;
     $password = isset($data->password) && !empty($data->password) ? $data->password : null;
 
     if ($nama_lengkap && $password) {

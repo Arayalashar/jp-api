@@ -21,7 +21,9 @@ import '../theme/light_theme.dart';
 
 // Network
 import 'package:provider/provider.dart';
+import '../../features/auth/providers/auth_provider.dart';
 import '../../features/admin/providers/notification_provider.dart';
+import '../../features/gudang/providers/gudang_provider.dart';
 import '../../features/spv/providers/spv_provider.dart';
 import '../../features/supir/providers/supir_provider.dart';
 import '../../core/config/api_config.dart';
@@ -63,7 +65,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) {
       context.read<NotificationProvider>().fetchNotifications(widget.idUser);
       setState(() {
-        _stats = response['data'] ?? {};
+        final rawData = response['data'];
+        _stats = rawData is Map<String, dynamic> ? rawData : {};
         _statsLoading = false;
       });
     }
@@ -106,11 +109,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
           currentIndex: _currentIndex,
           onTap: (index) {
             setState(() => _currentIndex = index);
-            if (index == 0) _fetchStats();
-            if (index == 2) {
-              if (_getNormalizedRole() == 'spv') {
+            final normalized = _getNormalizedRole();
+            if (index == 0) {
+              _fetchStats();
+            } else if (index == 1) {
+              if (normalized == 'gudang') {
+                context.read<GudangProvider>().fetchTugas();
+              } else if (normalized == 'spv') {
+                context.read<SpvProvider>().fetchAntrean();
+              } else if (normalized == 'supir') {
+                context.read<SupirProvider>().fetchTugas(widget.idUser);
+              }
+            } else if (index == 2) {
+              if (normalized == 'gudang') {
+                context.read<GudangProvider>().fetchRiwayat(widget.idUser);
+              } else if (normalized == 'spv') {
                 context.read<SpvProvider>().fetchRiwayat(widget.idUser);
-              } else if (_getNormalizedRole() == 'supir') {
+              } else if (normalized == 'supir') {
                 context.read<SupirProvider>().fetchRiwayat(widget.idUser);
               }
             }
@@ -242,7 +257,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildTopHeader(BuildContext context) {
-    String nama = widget.nama;
+    String nama = context.watch<AuthProvider>().currentUser?.namaLengkap ?? widget.nama;
     if (nama.isEmpty) nama = 'Pengguna';
 
     return SafeArea(
@@ -529,7 +544,7 @@ class _BentoGrid extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            if (child != null) child,
+            ?child,
           ] else ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -632,8 +647,8 @@ class _FloatingNavbar extends StatelessWidget {
         )
       );
       
-      // Insert FAB after the first item if there are exactly 2 items
-      if (i == 0 && navData.length == 2) {
+      // Insert FAB in the center for 4-item or 2-item nav bars
+      if ((i == 1 && navData.length == 4) || (i == 0 && navData.length == 2)) {
         items.add(_buildFab());
       }
     }

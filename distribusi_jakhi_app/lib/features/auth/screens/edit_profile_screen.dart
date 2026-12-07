@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../shared/theme/light_theme.dart';
+import '../../../shared/widgets/custom_snackbar.dart';
 import '../providers/auth_provider.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -37,23 +38,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isLoading = true);
 
     final result = await context.read<AuthProvider>().updateProfile(
-          _namaController.text,
+          _namaController.text.trim(),
           _passwordController.text,
         );
 
+    if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result['message'] ?? (result['success'] ? 'Berhasil' : 'Gagal')),
-          backgroundColor: result['success'] ? LightTheme.success : Colors.red,
-        ),
-      );
+    CustomSnackbar.show(
+      context,
+      result['message'] ?? (result['success'] == true ? 'Berhasil' : 'Gagal'),
+      isError: result['success'] != true,
+    );
 
-      if (result['success']) {
-        Navigator.pop(context);
-      }
+    if (result['success'] == true) {
+      Navigator.pop(context);
     }
   }
 
@@ -92,7 +91,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                   prefixIcon: const Icon(Icons.person_rounded, color: LightTheme.textTertiary),
                 ),
-                validator: (val) => val == null || val.isEmpty ? 'Nama tidak boleh kosong' : null,
+                validator: (val) => val == null || val.trim().isEmpty ? 'Nama tidak boleh kosong' : null,
               ),
               const SizedBox(height: 24),
 
